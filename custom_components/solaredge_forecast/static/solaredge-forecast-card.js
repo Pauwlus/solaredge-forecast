@@ -1,634 +1,391 @@
+/* SolarEdge Forecast Card 1.1.0 */
+const DEFAULTS = {
+  title: '', language: 'auto',
+  battery_soc_entity: '', battery_power_entity: '', price_entity: '', energyzero_config_entry: '',
+  price_source_incl_vat: false,
+  import_type: 'dynamic_60', import_costs: 0.107, import_vat: 21, import_flat_price: 0.30,
+  export_type: 'dynamic_60', export_use_import_costs: false, export_costs: 0, export_vat: 0, export_flat_price: 0.08,
+  negative_optimisation: false, contract_start: '',
+  discharge_mode: 'self',
+  battery_capacity_kwh: 14.55, max_charge_kw: 5, max_discharge_kw: 5,
+  round_trip_efficiency: 88, min_soc: 10, target_soc: 100, min_net_profit_per_kwh: 0.03
+};
+
 const I18N = {
-  en: {
-    defaultTitle: 'SolarEdge Charge Forecast',
-    chargingNow: 'Charging now',
-    plannedHours: 'Planned: {hours}h',
-    noChargeNeeded: 'No grid charge',
-    batterySoc: 'Battery SoC',
-    needed: 'Required',
-    effMarkup: 'Eff. / Markup',
-    hourlyPrice: 'Hourly price',
-    expectedCharge: 'Expected SolarEdge charge',
-    fetching: 'Fetching hourly price data...',
-    noData: 'No price data available',
-    batteryFull: 'Battery is full (100%)',
-    profitable: 'Profitable: net gain € {net}/kWh (min € {min})',
-    notProfitable: 'Spread too small (€ {net}/kWh < € {min})',
-    tooltipCharge: '(Expected charge)',
-    secGeneral: 'General & Entities',
-    lblTitle: 'Card Title',
-    lblLanguage: 'Language',
-    langAuto: 'Auto (Home Assistant)',
-    lblSoc: 'Battery SoC Entity (%)',
-    lblPower: 'Battery Power Entity (W)',
-    lblPrice: 'Hourly Price Entity',
-    secBattery: 'Battery Specifications',
-    lblCap: 'Usable Capacity (kWh)',
-    lblMaxKw: 'Max Charge Power (kW)',
-    lblEff: 'Round-trip Efficiency (%)',
-    secTariff: 'SolarEdge Tariff Settings (€/kWh)',
-    lblImportMarkup: 'Supplier Import Markup (€)',
-    lblImportTax: 'Import Energy Tax (€)',
-    lblExportMarkup: 'Export Fee / Deduction (€)',
-    lblMinProfit: 'Min. Net Profit per kWh (€)',
-    lblVat: 'Fetch prices including VAT'
-  },
   nl: {
-    defaultTitle: 'SolarEdge Laadvoorspelling',
-    chargingNow: 'Laadt nu',
-    plannedHours: 'Gepland: {hours}u',
-    noChargeNeeded: 'Geen netlading',
-    batterySoc: 'Batterij SoC',
-    needed: 'Benodigd',
-    effMarkup: 'Rend. / Opslag',
-    hourlyPrice: 'Uurprijs',
-    expectedCharge: 'Verwacht SolarEdge laden',
-    fetching: 'Uurprijzen ophalen...',
-    noData: 'Geen prijsdata beschikbaar',
-    batteryFull: 'Batterij is vol (100%)',
-    profitable: 'Rendabel: netto voordeel € {net}/kWh (min € {min})',
-    notProfitable: 'Verschil te klein (€ {net}/kWh < € {min})',
-    tooltipCharge: '(Verwacht laden)',
-    secGeneral: 'Algemeen & Entiteiten',
-    lblTitle: 'Kaarttitel',
-    lblLanguage: 'Taal',
-    langAuto: 'Automatisch (Home Assistant)',
-    lblSoc: 'Batterij SoC Entiteit (%)',
-    lblPower: 'Batterij Vermogen Entiteit (W)',
-    lblPrice: 'Uurprijs Entiteit',
-    secBattery: 'Batterij Specificaties',
-    lblCap: 'Bruikbare Capaciteit (kWh)',
-    lblMaxKw: 'Max. Laadvermogen (kW)',
-    lblEff: 'Round-trip Efficiëntie (%)',
-    secTariff: 'SolarEdge Tarief-instellingen (€/kWh)',
-    lblImportMarkup: 'Inkoopopslag leverancier (€)',
-    lblImportTax: 'Energiebelasting inkoop (€)',
-    lblExportMarkup: 'Terugleveropslag / kosten (€)',
-    lblMinProfit: 'Min. nettowinst per kWh (€)',
-    lblVat: 'Prijzen inclusief BTW ophalen'
+    title: 'SolarEdge Laadvoorspelling', charging: 'Laadt nu', planned: 'Gepland: {h} u', none: 'Geen netlading',
+    soc: 'Batterij SoC', gridKwh: 'Van het net', profit: 'Verwacht voordeel', now: 'Nu: inkoop € {i} · teruglevering € {e}',
+    charge: 'Laden', discharge: 'Ontladen', noExport: 'Niet terugleveren', windows: 'Laadmomenten', today: 'vandaag', tomorrow: 'morgen',
+    noSoc: 'SoC-sensor niet beschikbaar: geen planning.', noData: 'Geen prijsdata.', loading: 'Prijzen ophalen…',
+    fetchErr: 'Prijzen ophalen mislukt: {m}', noEz: 'Geen EnergyZero-integratie gevonden.',
+    noTomorrow: 'Prijzen van morgen zijn nog niet bekend.', contract: 'Let op: je contract gaat pas in op {d}.',
+    notProfitable: 'Geen moment waarop laden minstens € {min}/kWh oplevert.', full: 'Geen ruimte in de batterij.'
+  },
+  en: {
+    title: 'SolarEdge Charge Forecast', charging: 'Charging now', planned: 'Planned: {h} h', none: 'No grid charge',
+    soc: 'Battery SoC', gridKwh: 'From grid', profit: 'Expected gain', now: 'Now: import € {i} · export € {e}',
+    charge: 'Charge', discharge: 'Discharge', noExport: 'Do not export', windows: 'Charge windows', today: 'today', tomorrow: 'tomorrow',
+    noSoc: 'SoC sensor unavailable: no plan.', noData: 'No price data.', loading: 'Fetching prices…',
+    fetchErr: 'Price fetch failed: {m}', noEz: 'No EnergyZero integration found.',
+    noTomorrow: 'Tomorrow’s prices are not published yet.', contract: 'Note: your contract only starts on {d}.',
+    notProfitable: 'No moment where charging gains at least € {min}/kWh.', full: 'No room in the battery.'
   }
 };
 
-function resolveLang(configLang, hass) {
-  if (configLang && configLang !== 'auto' && I18N[configLang]) {
-    return configLang;
+const LABELS = {
+  title: ['Kaarttitel', 'Card title'], language: ['Taal', 'Language'],
+  battery_soc_entity: ['Batterij SoC (%)', 'Battery SoC (%)'],
+  battery_power_entity: ['Batterijvermogen (W of kW, + = laden)', 'Battery power (W or kW, + = charging)'],
+  price_entity: ['Prijssensor met prijslijst (leeg = EnergyZero)', 'Price sensor with price list (empty = EnergyZero)'],
+  energyzero_config_entry: ['EnergyZero-integratie (leeg = automatisch)', 'EnergyZero entry (empty = auto)'],
+  price_source_incl_vat: ['Prijssensor is inclusief btw', 'Price sensor includes VAT'],
+  import_type: ['Importeren: tarieftype', 'Import: tariff type'],
+  import_costs: ['Importeren: aanvullende kosten (€/kWh, excl. btw)', 'Import: additional costs (€/kWh, excl. VAT)'],
+  import_vat: ['Importeren: btw (%)', 'Import: VAT (%)'],
+  import_flat_price: ['Importeren: vlak tarief, totaal (€/kWh)', 'Import: flat all-in price (€/kWh)'],
+  export_type: ['Export: tarieftype', 'Export: tariff type'],
+  export_use_import_costs: ['Export: gebruik kosten en btw van import', 'Export: use import costs and VAT'],
+  export_costs: ['Export: aanvullende kosten (€/kWh)', 'Export: additional costs (€/kWh)'],
+  export_vat: ['Export: btw (%)', 'Export: VAT (%)'],
+  export_flat_price: ['Export: vlak tarief, totaal (€/kWh)', 'Export: flat all-in price (€/kWh)'],
+  negative_optimisation: ['Negatieve tariefoptimalisatie', 'Negative tariff optimisation'],
+  contract_start: ['Contract gaat in op', 'Contract start date'],
+  discharge_mode: ['Batterijstroom gebruik je voor', 'Battery energy is used for'],
+  battery_capacity_kwh: ['Bruikbare capaciteit (kWh)', 'Usable capacity (kWh)'],
+  max_charge_kw: ['Max. laadvermogen (kW)', 'Max charge power (kW)'],
+  max_discharge_kw: ['Max. ontlaadvermogen (kW)', 'Max discharge power (kW)'],
+  round_trip_efficiency: ['Rendement laden + ontladen (%)', 'Round-trip efficiency (%)'],
+  min_soc: ['Reserve (min. SoC %)', 'Reserve (min SoC %)'], target_soc: ['Laden tot (SoC %)', 'Charge up to (SoC %)'],
+  min_net_profit_per_kwh: ['Min. voordeel per geladen kWh (€)', 'Min gain per charged kWh (€)']
+};
+
+const HOUR = 36e5;
+const langOf = (cfg, hass) => (I18N[cfg?.language] ? cfg.language : String(hass?.language || 'en').startsWith('nl') ? 'nl' : 'en');
+const num = (v, d) => (v === '' || v === null || v === undefined || isNaN(Number(v)) ? d : Number(v));
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const parseTime = v => new Date(typeof v === 'string' ? v.replace(' ', 'T') : v).getTime();
+const dayStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const hhmm = t => new Date(t).toTimeString().slice(0, 5);
+
+/* Raw list -> sorted [{start, end, spot}] */
+function toSlots(list, divide = 1) {
+  const map = new Map();
+  for (const p of list || []) {
+    const start = parseTime(p.timestamp ?? p.time ?? p.start ?? p.from);
+    const raw = p.price ?? p.value;
+    if (!isNaN(start) && raw !== null && raw !== undefined && !isNaN(Number(raw))) map.set(start, Number(raw) / divide);
   }
-  const haLang = (hass?.language || navigator.language || 'en').slice(0, 2).toLowerCase();
-  return I18N[haLang] ? haLang : 'en';
+  const s = [...map.entries()].sort((a, b) => a[0] - b[0]).map(([start, spot]) => ({ start, spot }));
+  s.forEach((x, i) => {
+    const gap = i + 1 < s.length ? s[i + 1].start - x.start : i ? x.start - s[i - 1].start : HOUR;
+    x.end = x.start + Math.min(gap, HOUR);
+  });
+  return s;
+}
+
+function hourly(slots) {
+  const g = new Map();
+  for (const s of slots) {
+    const h = Math.floor(s.start / HOUR) * HOUR;
+    if (!g.has(h)) g.set(h, []);
+    g.get(h).push(s.spot);
+  }
+  return [...g.entries()].map(([start, v]) => ({ start, end: start + HOUR, spot: v.reduce((a, b) => a + b, 0) / v.length }));
+}
+
+/* Same formula as mySolarEdge: (spot + costs) * (1 + VAT) */
+function priceSlots(raw, c) {
+  const hours = hourly(raw);
+  const byHour = new Map(hours.map(h => [h.start, h.spot]));
+  const grid = c.import_type === 'dynamic_15' ? raw : hours;
+  const same = c.export_use_import_costs;
+  const ic = num(c.import_costs, 0), iv = num(c.import_vat, 0) / 100;
+  const ec = same ? ic : num(c.export_costs, 0), ev = same ? iv : num(c.export_vat, 0) / 100;
+  return grid.map(s => {
+    const expSpot = c.export_type === 'dynamic_15' ? s.spot : byHour.get(Math.floor(s.start / HOUR) * HOUR);
+    return {
+      ...s,
+      buy: c.import_type === 'flat' ? num(c.import_flat_price, 0) : (s.spot + ic) * (1 + iv),
+      sell: c.export_type === 'flat' ? num(c.export_flat_price, 0) : (expSpot + ec) * (1 + ev)
+    };
+  });
+}
+
+/* Single fill of the battery: each charge moment must precede the discharge moment it pays off in. */
+function planSchedule(slots, c, soc, now) {
+  const eff = clamp(num(c.round_trip_efficiency, 88), 50, 100) / 100;
+  const one = Math.sqrt(eff);
+  const cap = Math.max(0, num(c.battery_capacity_kwh, 14.55));
+  const min = num(c.min_net_profit_per_kwh, 0.03);
+  const hrs = s => (s.end - Math.max(s.start, now)) / HOUR;
+  const up = slots.filter(s => s.end > now).map(s => ({
+    ...s,
+    value: c.discharge_mode === 'export' ? s.sell : s.buy,
+    inCap: Math.max(0.1, num(c.max_charge_kw, 5)) * hrs(s),
+    outCap: Math.max(0.1, num(c.max_discharge_kw, 5)) * hrs(s),
+    chargeKwh: 0, dischargeKwh: 0,
+    noExport: Boolean(c.negative_optimisation) && s.sell < 0
+  }));
+  let room = cap * Math.max(0, clamp(num(c.target_soc, 100), 0, 100) - soc) / 100;
+  const hadRoom = room > 0.05;
+
+  // Energy already stored claims the most valuable moments first
+  let stored = cap * Math.max(0, soc - num(c.min_soc, 10)) / 100 * one;
+  for (const s of [...up].sort((a, b) => b.value - a.value)) {
+    if (stored <= 0 || s.value <= 0) break;
+    const x = Math.min(stored, s.outCap);
+    s.outCap -= x;
+    stored -= x;
+  }
+
+  let profit = 0;
+  const charge = (s, x) => { s.chargeKwh += x; s.inCap -= x; room -= x * one; };
+  // Negative import price: you are paid to charge
+  for (const s of up.filter(s => s.buy < 0).sort((a, b) => a.buy - b.buy)) {
+    const x = Math.min(s.inCap, room / one);
+    if (x > 0.01) { charge(s, x); profit += -s.buy * x; }
+  }
+
+  const pairs = [];
+  up.forEach((a, i) => up.slice(i + 1).forEach(b => {
+    const margin = b.value * eff - a.buy;
+    if (margin >= min && margin > 0) pairs.push({ a, b, margin });
+  }));
+  pairs.sort((p, q) => q.margin - p.margin || p.a.buy - q.a.buy);
+  for (const { a, b, margin } of pairs) {
+    if (room <= 0.01) break;
+    if (a.dischargeKwh || b.chargeKwh) continue;
+    const x = Math.min(a.inCap, room / one, b.outCap / eff);
+    if (x <= 0.01) continue;
+    charge(a, x);
+    b.outCap -= x * eff;
+    b.dischargeKwh += x * eff;
+    profit += margin * x;
+  }
+  const chargeSlots = up.filter(s => s.chargeKwh > 0);
+  return {
+    slots: up, chargeSlots, profit, hadRoom,
+    gridKwh: chargeSlots.reduce((t, s) => t + s.chargeKwh, 0),
+    hours: chargeSlots.reduce((t, s) => t + hrs(s), 0)
+  };
 }
 
 class SolarEdgeForecastCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
-    this._prices = [];
-    this._lastFetch = 0;
-    this._fetching = false;
+    this._reset();
   }
 
-  static getConfigElement() {
-    return document.createElement('solaredge-forecast-card-editor');
+  static getConfigElement() { return document.createElement('solaredge-forecast-card-editor'); }
+
+  static getStubConfig(hass) {
+    const soc = Object.keys(hass?.states || {}).find(e => /solaredge.*(state_of_energy|state_of_charge)/.test(e));
+    return { battery_soc_entity: soc || '' };
   }
 
-  static getStubConfig() {
-    return {
-      title: '',
-      language: 'auto',
-      battery_soc_entity: 'sensor.14_schuur_solaredge_battery_state_of_energy',
-      battery_power_entity: 'sensor.14_schuur_solaredge_battery_dc_power',
-      price_entity: 'sensor.energyzero_today_energy_current_hour_price',
-      battery_capacity_kwh: 14.55,
-      max_charge_kw: 5.0,
-      round_trip_efficiency: 88,
-      import_markup: 0.024,
-      import_tax: 0.0,
-      export_markup: 0.0,
-      include_vat: true,
-      min_net_profit_per_kwh: 0.03
-    };
-  }
+  _reset() { this._raw = []; this._attempt = 0; this._error = ''; this._day = ''; this._sig = ''; this._busy = false; this._gen = (this._gen || 0) + 1; }
 
   setConfig(config) {
-    if (!config.battery_soc_entity) {
-      throw new Error('Please define battery_soc_entity');
-    }
-    this._config = {
-      title: '',
-      language: 'auto',
-      battery_capacity_kwh: 14.55,
-      max_charge_kw: 5.0,
-      round_trip_efficiency: 88,
-      import_markup: 0.024,
-      import_tax: 0.0,
-      export_markup: 0.0,
-      include_vat: true,
-      min_net_profit_per_kwh: 0.03,
-      ...config
-    };
-    this._render();
+    this._config = { ...DEFAULTS, ...config };
+    this._reset();
+    if (this._hass) this.hass = this._hass; else this._render();
   }
 
   set hass(hass) {
     this._hass = hass;
+    const c = this._config;
+    if (!c) return;
     const now = Date.now();
-    if (!this._fetching && (now - this._lastFetch > 15 * 60 * 1000 || this._prices.length === 0)) {
-      this._fetchPrices();
-    } else {
-      this._render();
-    }
+    const wait = (this._error || !this._raw.length ? 5 : 15) * 60000;
+    if (!this._busy && (now - this._attempt > wait || this._day !== dayStr(new Date()))) this._fetch();
+    // Only redraw when something relevant changed
+    const st = id => hass.states[id]?.state;
+    const sig = [st(c.battery_soc_entity), st(c.battery_power_entity), hass.language, Math.floor(now / 300000)].join('|');
+    if (sig !== this._sig) { this._sig = sig; this._render(); }
   }
 
   _t(key, vars = {}) {
-    const lang = resolveLang(this._config?.language, this._hass);
-    let str = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
-    Object.entries(vars).forEach(([k, v]) => {
-      str = str.replace(`{${k}}`, v);
-    });
-    return str;
+    let s = I18N[langOf(this._config, this._hass)][key] || key;
+    for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+    return s;
   }
 
-  async _fetchPrices() {
-    if (!this._hass || this._fetching) return;
-    this._fetching = true;
-
+  async _fetch() {
+    const c = this._config, hass = this._hass, gen = this._gen;
+    if (c.import_type === 'flat' && c.export_type === 'flat') {
+      const t = new Date(); t.setMinutes(0, 0, 0);
+      this._raw = Array.from({ length: 24 }, (_, i) => ({ start: +t + i * HOUR, end: +t + (i + 1) * HOUR, spot: 0 }));
+      this._attempt = Date.now(); this._day = dayStr(t);
+      return;
+    }
+    this._busy = true;
+    this._attempt = Date.now();
+    this._day = dayStr(new Date());
     try {
-      const priceState = this._config.price_entity ? this._hass.states[this._config.price_entity] : null;
-      if (priceState && priceState.attributes) {
-        if (Array.isArray(priceState.attributes.prices) && priceState.attributes.prices.length > 0) {
-          this._prices = priceState.attributes.prices.map(p => ({
-            time: new Date(p.timestamp || p.time || p.start),
-            price: Number(p.price ?? p.value)
-          }));
-          this._lastFetch = Date.now();
-          this._fetching = false;
-          this._render();
-          return;
-        }
-        if (Array.isArray(priceState.attributes.raw_today)) {
-          const today = priceState.attributes.raw_today || [];
-          const tomorrow = priceState.attributes.raw_tomorrow || [];
-          this._prices = [...today, ...tomorrow].map(p => ({
-            time: new Date(p.start || p.time),
-            price: Number(p.value ?? p.price)
-          }));
-          this._lastFetch = Date.now();
-          this._fetching = false;
-          this._render();
-          return;
-        }
+      const a = (c.price_entity && hass.states[c.price_entity]?.attributes) || {};
+      const list = a.prices?.length ? a.prices : a.raw_today?.length ? [...a.raw_today, ...(a.raw_tomorrow || [])] : null;
+      let raw;
+      if (list) {
+        raw = toSlots(list, c.price_source_incl_vat ? 1 + num(c.import_vat, 21) / 100 : 1);
+      } else {
+        if (c.price_entity) throw new Error(`${c.price_entity}: no prices / raw_today attribute`);
+        raw = toSlots(await this._energyZero());
       }
-
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(start.getTime() + 48 * 60 * 60 * 1000);
-
-      const resp = await this._hass.callWS({
-        type: 'call_service',
-        domain: 'energyzero',
-        service: 'get_energy_prices',
-        service_data: {
-          incl_vat: Boolean(this._config.include_vat),
-          start: start.toISOString(),
-          end: end.toISOString()
-        },
-        return_response: true
-      });
-
-      const list = resp?.response?.prices || [];
-      if (list.length > 0) {
-        this._prices = list.map(p => ({
-          time: new Date(p.timestamp),
-          price: Number(p.price)
-        }));
-        this._lastFetch = Date.now();
-      }
+      if (gen !== this._gen) return;
+      this._raw = raw;
+      this._error = '';
     } catch (err) {
-      const priceState = this._config.price_entity ? this._hass.states[this._config.price_entity] : null;
-      if (priceState && !isNaN(Number(priceState.state))) {
-        const nowHour = new Date();
-        nowHour.setMinutes(0, 0, 0);
-        this._prices = [{ time: nowHour, price: Number(priceState.state) }];
-      }
-    } finally {
-      this._fetching = false;
-      this._render();
+      if (gen !== this._gen) return;
+      this._error = err?.message || String(err);
     }
+    this._busy = false;
+    this._render();
   }
 
-  _calculateSchedule() {
-    if (!this._hass || this._prices.length === 0) {
-      return {
-        hours: [],
-        chargeTimestamps: new Set(),
-        neededHours: 0,
-        neededKwh: 0,
-        willCharge: false,
-        reason: this._t('noData')
-      };
+  async _energyZero() {
+    const c = this._config, hass = this._hass;
+    let entry = c.energyzero_config_entry;
+    if (!entry) {
+      const entries = await hass.callWS({ type: 'config_entries/get', domain: 'energyzero' });
+      entry = entries?.[0]?.entry_id;
+      if (!entry) throw new Error(this._t('noEz'));
     }
-
-    const socState = this._hass.states[this._config.battery_soc_entity];
-    const soc = socState ? Math.max(0, Math.min(100, Number(socState.state) || 0)) : 20;
-    const cap = Number(this._config.battery_capacity_kwh) || 14.55;
-    const maxKw = Math.max(0.5, Number(this._config.max_charge_kw) || 5.0);
-    const eff = Math.max(50, Math.min(100, Number(this._config.round_trip_efficiency) || 88)) / 100;
-
-    const importMarkup = Number(this._config.import_markup) || 0;
-    const importTax = Number(this._config.import_tax) || 0;
-    const exportMarkup = Number(this._config.export_markup) || 0;
-    const minProfit = Number(this._config.min_net_profit_per_kwh) || 0.03;
-
-    const neededKwh = ((100 - soc) / 100) * cap;
-    const neededHours = Math.ceil(neededKwh / maxKw);
-
-    const now = new Date();
-    now.setMinutes(0, 0, 0);
-
-    const upcoming = this._prices
-      .filter(p => p.time.getTime() >= now.getTime())
-      .slice(0, 24)
-      .map(p => {
-        const effectiveBuy = p.price + importMarkup + importTax;
-        const effectiveValue = p.price + importMarkup + importTax - exportMarkup;
-        return { ...p, effectiveBuy, effectiveValue };
-      });
-
-    if (upcoming.length === 0 || neededHours <= 0) {
-      return {
-        hours: upcoming,
-        chargeTimestamps: new Set(),
-        neededHours: 0,
-        neededKwh: 0,
-        willCharge: false,
-        reason: this._t('batteryFull'),
-        soc
-      };
-    }
-
-    const sortedByBuy = [...upcoming].sort((a, b) => a.effectiveBuy - b.effectiveBuy);
-    const cheapestHours = sortedByBuy.slice(0, neededHours);
-    const avgCheapBuy = cheapestHours.reduce((sum, h) => sum + h.effectiveBuy, 0) / cheapestHours.length;
-    const maxPeakValue = Math.max(...upcoming.map(h => h.effectiveValue));
-
-    const netBenefit = (maxPeakValue * eff) - avgCheapBuy;
-    const willCharge = netBenefit >= minProfit;
-
-    const chargeTimestamps = new Set();
-    if (willCharge) {
-      cheapestHours.forEach(h => chargeTimestamps.add(h.time.getTime()));
-    }
-
-    const reason = willCharge
-      ? this._t('profitable', { net: netBenefit.toFixed(3), min: minProfit.toFixed(3) })
-      : this._t('notProfitable', { net: netBenefit.toFixed(3), min: minProfit.toFixed(3) });
-
-    return {
-      hours: upcoming,
-      chargeTimestamps,
-      neededHours,
-      neededKwh,
-      willCharge,
-      reason,
-      soc
+    const quarter = c.import_type === 'dynamic_15' || c.export_type === 'dynamic_15';
+    const day = async offset => {
+      const d = new Date(); d.setDate(d.getDate() + offset);
+      const data = { config_entry: entry, incl_vat: false, start: `${dayStr(d)} 00:00:00`, end: `${dayStr(d)} 23:59:59` };
+      if (quarter) data.interval = 'quarter'; // only sent when needed: older HA versions reject it
+      const r = await hass.callWS({ type: 'call_service', domain: 'energyzero', service: 'get_energy_prices', service_data: data, return_response: true });
+      return r?.response?.prices || [];
     };
+    const today = await day(0);
+    const tomorrow = await day(1).catch(() => []); // not published until the afternoon
+    return [...today, ...tomorrow];
   }
 
   _render() {
     if (!this._config || !this.shadowRoot) return;
+    const c = this._config, states = this._hass?.states || {}, now = Date.now();
+    const socRaw = states[c.battery_soc_entity]?.state;
+    const soc = socRaw === undefined || socRaw === '' || isNaN(Number(socRaw)) ? null : clamp(Number(socRaw), 0, 100);
+    const all = priceSlots(this._raw, c);
+    const plan = planSchedule(all, c, soc ?? 100, now);
+    const p = states[c.battery_power_entity];
+    const watt = p ? num(p.state, 0) * (p.attributes?.unit_of_measurement === 'kW' ? 1000 : 1) : 0;
+    const badge = watt > 100 ? `⚡ ${this._t('charging')} (${Math.round(watt)} W)`
+      : plan.gridKwh ? this._t('planned', { h: Math.round(plan.hours * 100) / 100 }) : this._t('none');
 
-    const { hours, chargeTimestamps, neededHours, neededKwh, willCharge, reason, soc } = this._calculateSchedule();
-    const cardTitle = this._config.title && this._config.title.trim() !== ''
-      ? this._config.title
-      : this._t('defaultTitle');
+    const notes = [];
+    if (this._error) notes.push(this._t('fetchErr', { m: this._error }));
+    if (soc === null) notes.push(this._t('noSoc'));
+    else if (plan.slots.length && !plan.hadRoom) notes.push(this._t('full'));
+    else if (plan.slots.length && !plan.gridKwh) notes.push(this._t('notProfitable', { min: num(c.min_net_profit_per_kwh, 0.03).toFixed(3) }));
+    const midnight = new Date().setHours(24, 0, 0, 0);
+    if (plan.slots.length && !plan.slots.some(s => s.start >= midnight) && c.import_type !== 'flat') notes.push(this._t('noTomorrow'));
+    if (c.contract_start && c.contract_start > dayStr(new Date())) notes.push(this._t('contract', { d: c.contract_start }));
 
-    const batPowerState = this._config.battery_power_entity ? this._hass?.states[this._config.battery_power_entity] : null;
-    const batPower = batPowerState ? Number(batPowerState.state) || 0 : 0;
-    const isCurrentlyCharging = batPower > 500;
-
-    let chartHtml = '';
-    if (hours.length > 0) {
-      const prices = hours.map(h => h.effectiveBuy);
-      const minVal = Math.min(0, ...prices);
-      const maxVal = Math.max(0.05, ...prices);
-      const range = maxVal - minVal || 0.1;
-
-      const bars = hours.map((h, idx) => {
-        const ts = h.time.getTime();
-        const isCharge = chargeTimestamps.has(ts);
-        const isNow = idx === 0;
-        const heightPct = Math.max(6, Math.round(((h.effectiveBuy - minVal) / range) * 100));
-        const hourLabel = String(h.time.getHours()).padStart(2, '0');
-        const barColor = isCharge ? '#10b981' : (isNow ? '#60a5fa' : '#3b82f6');
-        const opacity = isCharge ? '1' : '0.65';
-        const priceFormatted = h.effectiveBuy.toFixed(2);
-
-        return `
-          <div class="bar-col" title="${hourLabel}:00 — € ${h.effectiveBuy.toFixed(3)}/kWh ${isCharge ? this._t('tooltipCharge') : ''}">
-            <div class="bar-price">${idx % 3 === 0 || isCharge ? priceFormatted : ''}</div>
-            <div class="bar-track">
-              <div class="bar-fill" style="height: ${heightPct}%; background: ${barColor}; opacity: ${opacity};"></div>
-            </div>
-            <div class="bar-label ${isNow ? 'now-label' : ''}">${hourLabel}</div>
-          </div>
-        `;
-      }).join('');
-
-      chartHtml = `<div class="chart">${bars}</div>`;
-    } else {
-      chartHtml = `<div class="empty">${this._t('fetching')}</div>`;
+    // Merge adjacent charge slots into windows
+    const windows = [];
+    for (const s of plan.chargeSlots) {
+      const last = windows[windows.length - 1];
+      const from = Math.max(s.start, now);
+      if (last && last.end === s.start) last.end = s.end; else windows.push({ from, end: s.end });
     }
+    const winText = windows.map(w => `${this._t(w.from < midnight ? 'today' : 'tomorrow')} ${hhmm(w.from)}–${hhmm(w.end)}`).join(', ');
 
-    const badgeText = isCurrentlyCharging
-      ? `⚡ ${this._t('chargingNow')} (${Math.round(batPower)} W)`
-      : (willCharge ? this._t('plannedHours', { hours: neededHours }) : this._t('noChargeNeeded'));
+    const max = Math.max(0.05, ...plan.slots.map(s => s.buy)), min = Math.min(0, ...plan.slots.map(s => s.buy));
+    const bars = plan.slots.map(s => {
+      const d = new Date(s.start);
+      const cls = s.chargeKwh ? 'ch' : s.dischargeKwh ? 'dis' : '';
+      const tip = `${hhmm(s.start)} — € ${s.buy.toFixed(3)} / € ${s.sell.toFixed(3)}${s.chargeKwh ? ` · ${this._t('charge')} ${s.chargeKwh.toFixed(1)} kWh` : ''}${s.noExport ? ` · ${this._t('noExport')}` : ''}`;
+      const label = d.getMinutes() === 0 && d.getHours() % 6 === 0 ? String(d.getHours()).padStart(2, '0') : '';
+      return `<div class="col" title="${esc(tip)}"><div class="track"><div class="bar ${cls}${s.noExport ? ' nx' : ''}" style="height:${Math.max(4, (s.buy - min) / (max - min) * 100)}%"></div></div><div class="lbl">${label}</div></div>`;
+    }).join('');
 
-    this.shadowRoot.innerHTML = `
-      <style>
-        ha-card {
-          padding: 16px;
-          color: var(--primary-text-color);
-          background: var(--ha-card-background, var(--card-background-color, #1c1c1c));
-          border-radius: var(--ha-card-border-radius, 12px);
-        }
-        .header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 12px;
-        }
-        .title {
-          font-size: 1.15rem;
-          font-weight: 500;
-        }
-        .badge {
-          padding: 4px 10px;
-          border-radius: 12px;
-          font-size: 0.78rem;
-          font-weight: 600;
-          background: ${isCurrentlyCharging ? 'rgba(16, 185, 129, 0.2)' : (willCharge ? 'rgba(59, 130, 246, 0.2)' : 'rgba(156, 163, 175, 0.2)')};
-          color: ${isCurrentlyCharging ? '#10b981' : (willCharge ? '#60a5fa' : '#9ca3af')};
-        }
-        .summary {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 8px;
-          margin-bottom: 14px;
-          background: rgba(255, 255, 255, 0.04);
-          padding: 10px;
-          border-radius: 8px;
-          font-size: 0.85rem;
-        }
-        .stat-label {
-          color: var(--secondary-text-color);
-          font-size: 0.75rem;
-        }
-        .stat-val {
-          font-weight: 600;
-          font-size: 0.95rem;
-          margin-top: 2px;
-        }
-        .chart {
-          display: flex;
-          align-items: flex-end;
-          height: 150px;
-          gap: 3px;
-          padding-top: 16px;
-          border-bottom: 1px solid var(--divider-color, rgba(255,255,255,0.12));
-        }
-        .bar-col {
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          height: 100%;
-          justify-content: flex-end;
-          min-width: 0;
-        }
-        .bar-price {
-          font-size: 0.62rem;
-          color: var(--secondary-text-color);
-          margin-bottom: 3px;
-          white-space: nowrap;
-        }
-        .bar-track {
-          width: 100%;
-          flex: 1;
-          display: flex;
-          align-items: flex-end;
-        }
-        .bar-fill {
-          width: 100%;
-          border-radius: 3px 3px 0 0;
-          transition: height 0.3s ease;
-        }
-        .bar-label {
-          font-size: 0.68rem;
-          color: var(--secondary-text-color);
-          margin-top: 4px;
-        }
-        .now-label {
-          color: #60a5fa;
-          font-weight: 700;
-        }
-        .footer {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 6px;
-          margin-top: 10px;
-          font-size: 0.76rem;
-          color: var(--secondary-text-color);
-        }
-        .legend {
-          display: flex;
-          gap: 12px;
-        }
-        .dot {
-          display: inline-block;
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-          margin-right: 4px;
-        }
-        .empty {
-          padding: 32px;
-          text-align: center;
-          color: var(--secondary-text-color);
-        }
-      </style>
-      <ha-card>
-        <div class="header">
-          <div class="title">${cardTitle}</div>
-          <div class="badge">${badgeText}</div>
-        </div>
-
-        <div class="summary">
-          <div>
-            <div class="stat-label">${this._t('batterySoc')}</div>
-            <div class="stat-val">${soc !== undefined ? soc + '%' : '-'}</div>
-          </div>
-          <div>
-            <div class="stat-label">${this._t('needed')}</div>
-            <div class="stat-val">${neededKwh.toFixed(1)} kWh (${neededHours}h)</div>
-          </div>
-          <div>
-            <div class="stat-label">${this._t('effMarkup')}</div>
-            <div class="stat-val">${this._config.round_trip_efficiency}% / +€${Number(this._config.import_markup).toFixed(3)}</div>
-          </div>
-        </div>
-
-        ${chartHtml}
-
-        <div class="footer">
-          <div class="legend">
-            <span><span class="dot" style="background:#3b82f6"></span>${this._t('hourlyPrice')}</span>
-            <span><span class="dot" style="background:#10b981"></span>${this._t('expectedCharge')}</span>
-          </div>
-          <div>${reason}</div>
-        </div>
-      </ha-card>
-    `;
+    const cur = plan.slots[0];
+    this.shadowRoot.innerHTML = `<style>
+      ha-card{padding:16px;color:var(--primary-text-color)}
+      .head,.legend{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+      .title{font-size:1.15rem;font-weight:500}.badge{padding:4px 10px;border-radius:12px;font-size:.78rem;font-weight:600;background:var(--secondary-background-color)}
+      .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;padding:10px;border-radius:8px;background:var(--secondary-background-color)}
+      .k,.small,.lbl{font-size:.75rem;color:var(--secondary-text-color)}.v{font-weight:600}
+      .chart{display:flex;height:140px;gap:1px}.col{flex:1;min-width:0;display:flex;flex-direction:column}
+      .track{flex:1;display:flex;align-items:flex-end}.bar{width:100%;background:#3b82f6;opacity:.6;border-radius:2px 2px 0 0}
+      .bar.ch,.dot.ch{background:#10b981;opacity:1}.bar.dis,.dot.dis{background:#f59e0b;opacity:1}.bar.nx,.dot.nx{background:#ef4444}
+      .lbl{height:1.1em;white-space:nowrap;overflow:visible}.legend{justify-content:flex-start;margin:6px 0}
+      .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+    </style><ha-card>
+      <div class="head"><div class="title">${esc(c.title || this._t('title'))}</div><div class="badge">${badge}</div></div>
+      <div class="sum">
+        <div><div class="k">${this._t('soc')}</div><div class="v">${soc === null ? '–' : Math.round(soc) + ' %'}</div></div>
+        <div><div class="k">${this._t('gridKwh')}</div><div class="v">${plan.gridKwh.toFixed(1)} kWh</div></div>
+        <div><div class="k">${this._t('profit')}</div><div class="v">€ ${plan.profit.toFixed(2)}</div></div>
+      </div>
+      ${plan.slots.length ? `<div class="chart">${bars}</div>` : `<div class="small">${this._t(this._busy ? 'loading' : 'noData')}</div>`}
+      <div class="legend small"><span><i class="dot ch"></i>${this._t('charge')}</span><span><i class="dot dis"></i>${this._t('discharge')}</span>${c.negative_optimisation ? `<span><i class="dot nx"></i>${this._t('noExport')}</span>` : ''}</div>
+      ${winText ? `<div class="small"><b>${this._t('windows')}:</b> ${winText}</div>` : ''}
+      ${cur ? `<div class="small">${this._t('now', { i: cur.buy.toFixed(3), e: cur.sell.toFixed(3) })}</div>` : ''}
+      ${notes.map(n => `<div class="small">${esc(n)}</div>`).join('')}
+    </ha-card>`;
   }
 
-  getCardSize() {
-    return 4;
-  }
+  getCardSize() { return 5; }
 }
 
 class SolarEdgeForecastCardEditor extends HTMLElement {
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
+  setConfig(config) { this._config = { ...config }; this._render(); }
+  set hass(hass) { this._hass = hass; this._render(); }
 
-  set hass(hass) {
-    this._hass = hass;
-  }
-
-  _t(key) {
-    const lang = resolveLang(this._config?.language, this._hass);
-    return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
-  }
-
-  _valueChanged(ev) {
-    if (!this._config || !this._hass) return;
-    const target = ev.target;
-    const key = target.dataset.key;
-    let value = target.type === 'checkbox' ? target.checked : target.value;
-    if (target.type === 'number') {
-      value = value === '' ? 0 : Number(value);
-    }
-    this._config = { ...this._config, [key]: value };
-    this.dispatchEvent(new CustomEvent('config-changed', {
-      detail: { config: this._config },
-      bubbles: true,
-      composed: true
-    }));
-    if (key === 'language') {
-      this._render();
-    }
+  _schema(c, nl) {
+    const opts = list => ({ select: { mode: 'dropdown', options: list.map(([value, a, b]) => ({ value, label: nl ? a : b })) } });
+    const types = opts([['dynamic_15', 'Dynamisch 15 minuten', 'Dynamic 15 minutes'], ['dynamic_60', 'Dynamisch 60 minuten', 'Dynamic 60 minutes'], ['flat', 'Vlak', 'Flat']]);
+    const f = (name, selector) => ({ name, selector });
+    const n = (name, step) => f(name, { number: { mode: 'box', step } });
+    const b = name => f(name, { boolean: {} });
+    const sensor = name => f(name, { entity: { domain: 'sensor' } });
+    return [
+      f('title', { text: {} }), f('language', opts([['auto', 'Automatisch', 'Auto'], ['nl', 'Nederlands', 'Dutch'], ['en', 'Engels', 'English']])),
+      sensor('battery_soc_entity'), sensor('battery_power_entity'), sensor('price_entity'),
+      ...(c.price_entity ? [b('price_source_incl_vat')] : [f('energyzero_config_entry', { config_entry: { integration: 'energyzero' } })]),
+      f('import_type', types),
+      ...(c.import_type === 'flat' ? [n('import_flat_price', 0.001)] : [n('import_costs', 0.001), n('import_vat', 1)]),
+      f('export_type', types),
+      ...(c.export_type === 'flat' ? [n('export_flat_price', 0.001)]
+        : [b('export_use_import_costs'), ...(c.export_use_import_costs ? [] : [n('export_costs', 0.001), n('export_vat', 1)])]),
+      b('negative_optimisation'), f('contract_start', { date: {} }),
+      f('discharge_mode', opts([['self', 'Eigen verbruik', 'Self-consumption'], ['export', 'Terugleveren aan het net', 'Export to grid']])),
+      n('battery_capacity_kwh', 0.05), n('max_charge_kw', 0.1), n('max_discharge_kw', 0.1),
+      n('round_trip_efficiency', 1), n('min_soc', 1), n('target_soc', 1), n('min_net_profit_per_kwh', 0.005)
+    ];
   }
 
   _render() {
-    if (!this._config) return;
-    const langVal = this._config.language || 'auto';
-    this.innerHTML = `
-      <style>
-        .editor-grid { display: grid; gap: 10px; padding: 8px 0; font-family: var(--paper-font-body1_-_font-family); }
-        .row { display: flex; flex-direction: column; gap: 4px; }
-        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        label { font-size: 0.85rem; font-weight: 500; color: var(--primary-text-color); }
-        input[type="text"], input[type="number"], select {
-          padding: 8px; border-radius: 6px; border: 1px solid var(--divider-color, #444);
-          background: var(--card-background-color, #222); color: var(--primary-text-color);
-        }
-        .section { font-weight: 600; margin-top: 8px; border-bottom: 1px solid var(--divider-color, #444); padding-bottom: 4px; }
-      </style>
-      <div class="editor-grid">
-        <div class="section">${this._t('secGeneral')}</div>
-        <div class="row-2">
-          <div class="row">
-            <label>${this._t('lblTitle')}</label>
-            <input type="text" data-key="title" value="${this._config.title || ''}" placeholder="${this._t('defaultTitle')}">
-          </div>
-          <div class="row">
-            <label>${this._t('lblLanguage')}</label>
-            <select data-key="language">
-              <option value="auto" ${langVal === 'auto' ? 'selected' : ''}>${this._t('langAuto')}</option>
-              <option value="en" ${langVal === 'en' ? 'selected' : ''}>English (en)</option>
-              <option value="nl" ${langVal === 'nl' ? 'selected' : ''}>Nederlands (nl)</option>
-            </select>
-          </div>
-        </div>
-        <div class="row">
-          <label>${this._t('lblSoc')}</label>
-          <input type="text" data-key="battery_soc_entity" value="${this._config.battery_soc_entity || ''}">
-        </div>
-        <div class="row">
-          <label>${this._t('lblPower')}</label>
-          <input type="text" data-key="battery_power_entity" value="${this._config.battery_power_entity || ''}">
-        </div>
-        <div class="row">
-          <label>${this._t('lblPrice')}</label>
-          <input type="text" data-key="price_entity" value="${this._config.price_entity || ''}">
-        </div>
-
-        <div class="section">${this._t('secBattery')}</div>
-        <div class="row-2">
-          <div class="row">
-            <label>${this._t('lblCap')}</label>
-            <input type="number" step="0.05" data-key="battery_capacity_kwh" value="${this._config.battery_capacity_kwh ?? 14.55}">
-          </div>
-          <div class="row">
-            <label>${this._t('lblMaxKw')}</label>
-            <input type="number" step="0.1" data-key="max_charge_kw" value="${this._config.max_charge_kw ?? 5.0}">
-          </div>
-        </div>
-        <div class="row">
-          <label>${this._t('lblEff')}</label>
-          <input type="number" step="1" data-key="round_trip_efficiency" value="${this._config.round_trip_efficiency ?? 88}">
-        </div>
-
-        <div class="section">${this._t('secTariff')}</div>
-        <div class="row-2">
-          <div class="row">
-            <label>${this._t('lblImportMarkup')}</label>
-            <input type="number" step="0.001" data-key="import_markup" value="${this._config.import_markup ?? 0.024}">
-          </div>
-          <div class="row">
-            <label>${this._t('lblImportTax')}</label>
-            <input type="number" step="0.001" data-key="import_tax" value="${this._config.import_tax ?? 0.0}">
-          </div>
-        </div>
-        <div class="row-2">
-          <div class="row">
-            <label>${this._t('lblExportMarkup')}</label>
-            <input type="number" step="0.001" data-key="export_markup" value="${this._config.export_markup ?? 0.0}">
-          </div>
-          <div class="row">
-            <label>${this._t('lblMinProfit')}</label>
-            <input type="number" step="0.005" data-key="min_net_profit_per_kwh" value="${this._config.min_net_profit_per_kwh ?? 0.03}">
-          </div>
-        </div>
-        <div class="row">
-          <label><input type="checkbox" data-key="include_vat" ${this._config.include_vat !== false ? 'checked' : ''}> ${this._t('lblVat')}</label>
-        </div>
-      </div>
-    `;
-
-    this.querySelectorAll('input, select').forEach(el => {
-      el.addEventListener('change', (e) => this._valueChanged(e));
-    });
+    if (!this._config || !this._hass) return;
+    if (!this._form) {
+      this._form = document.createElement('ha-form');
+      this._form.addEventListener('value-changed', ev => {
+        ev.stopPropagation();
+        this._config = { ...this._config, ...ev.detail.value };
+        this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: this._config }, bubbles: true, composed: true }));
+        this._render();
+      });
+      this.appendChild(this._form);
+    }
+    const data = { ...DEFAULTS, ...this._config };
+    const nl = langOf(data, this._hass) === 'nl';
+    this._form.hass = this._hass;
+    this._form.data = data;
+    this._form.schema = this._schema(data, nl);
+    this._form.computeLabel = s => LABELS[s.name]?.[nl ? 0 : 1] || s.name;
   }
 }
 
-customElements.define('solaredge-forecast-card', SolarEdgeForecastCard);
-customElements.define('solaredge-forecast-card-editor', SolarEdgeForecastCardEditor);
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: 'solaredge-forecast-card',
-  name: 'SolarEdge Forecast Card',
-  description: 'Forecasts SolarEdge ToU charging windows based on dynamic hourly prices and tariff settings.'
-});
+if (!customElements.get('solaredge-forecast-card')) {
+  customElements.define('solaredge-forecast-card', SolarEdgeForecastCard);
+  customElements.define('solaredge-forecast-card-editor', SolarEdgeForecastCardEditor);
+  window.customCards = window.customCards || [];
+  window.customCards.push({ type: 'solaredge-forecast-card', name: 'SolarEdge Forecast Card', description: 'Forecasts battery grid-charging moments from dynamic prices and tariff settings.' });
+}
+if (typeof module !== 'undefined') module.exports = { toSlots, priceSlots, planSchedule, DEFAULTS };

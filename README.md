@@ -1,86 +1,60 @@
-# SolarEdge Forecast for Home Assistant
+# SolarEdge Forecast voor Home Assistant
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+Lovelace-kaart die op basis van dynamische stroomprijzen en dezelfde tariefvelden als mySolarEdge inschat **wanneer laden van de thuisbatterij uit het net loont**.
 
-A custom Home Assistant integration and Lovelace card that visualizes dynamic hourly electricity prices (such as EnergyZero / ANWB Energie) alongside your SolarEdge Home Battery state and tariff settings to predict **when your SolarEdge battery is likely to charge from the grid**.
+> Dit is een eigen schatting. De kaart leest het schema van SolarEdge ONE niet uit en stuurt de batterij niet aan.
 
-The dashboard card is bundled with the integration and registered automatically—no manual Lovelace resource configuration is required.
+## Installatie
 
-## Features
+1. HACS → ⋮ → Custom repositories → `https://github.com/Pauwlus/solaredge-forecast` (Integration). Of kopieer `custom_components/solaredge_forecast` handmatig.
+2. Herstart Home Assistant.
+3. Instellingen → Apparaten & diensten → Integratie toevoegen → **SolarEdge Forecast**.
+4. Ververs de browser (Ctrl+F5) en voeg de kaart **SolarEdge Forecast Card** toe.
 
-- **Automatic card registration**: Installs and serves `/solaredge_forecast_static/solaredge-forecast-card.js` automatically.
-- **Dynamic hourly price support**: Fetches today's and tomorrow's hourly prices via `energyzero.get_energy_prices` (or reads `prices` / `raw_today` attributes from any dynamic tariff sensor).
-- **SolarEdge tariff modeling**: Configure supplier import markup, energy tax, export markup/fees, VAT inclusion, round-trip efficiency, and minimum net profit threshold just like in `mySolarEdge`.
-- **Smart charging window forecast**: Calculates required charging hours from current State of Charge (`%`), usable battery capacity (`kWh`), and max inverter charge power (`kW`).
-- **Visual card editor**: Configure every sensor, battery specification, and tariff parameter directly from the Home Assistant UI.
-- **Bilingual card UI**: Supports English (`en`) and Dutch (`nl`), automatically following your Home Assistant profile language unless overridden.
+Nodig: een batterij-SoC-sensor en de EnergyZero-integratie (of een sensor met attribuut `prices` of `raw_today`).
 
-## Requirements
+## Tarieven (zoals in mySolarEdge)
 
-- Home Assistant 2024.8 or newer.
-- A battery State of Charge (`%`) entity (e.g. from SolarEdge Modbus Multi).
-- A dynamic electricity price integration (e.g. EnergyZero, Nordpool, or ENTSO-E).
+Berekening: **(beursprijs excl. btw + aanvullende kosten) × (1 + btw)**
 
-## Installation
+Voorbeeld: (0,185 + 0,107) × 1,21 = € 0,353/kWh.
 
-### 1. Download the integration
-
-**Marketplace / HACS (recommended)**
-
-1. Open **Settings → Marketplace** (or **HACS → Integrations → ⋮ → Custom repositories**, category *Integration*).
-2. Add `https://github.com/Pauwlus/solaredge-forecast`.
-3. Download **SolarEdge Forecast** and restart Home Assistant.
-
-**Manual**
-
-Copy `custom_components/solaredge_forecast` into the `custom_components` folder of your Home Assistant configuration and restart.
-
-### 2. Add the integration
-
-1. Go to **Settings → Devices & services → Add integration**.
-2. Search for **SolarEdge Forecast** and click **Submit** to register the dashboard card.
-
-### 3. Add the card to your dashboard
-
-1. Edit a dashboard and click **Add card**.
-2. Search for **SolarEdge Forecast Card** (or use `type: custom:solaredge-forecast-card`).
-3. Configure your entities and tariff parameters in the visual editor.
-
-## Card options
-
-All options can be configured via the visual editor or in YAML:
-
-```yaml
-type: custom:solaredge-forecast-card
-title: SolarEdge Charge Forecast
-language: auto # auto, en, or nl
-battery_soc_entity: sensor.14_schuur_solaredge_battery_state_of_energy
-battery_power_entity: sensor.14_schuur_solaredge_battery_dc_power
-price_entity: sensor.energyzero_today_energy_current_hour_price
-battery_capacity_kwh: 14.55
-max_charge_kw: 5.0
-round_trip_efficiency: 88
-import_markup: 0.024
-import_tax: 0.0
-export_markup: 0.0
-include_vat: true
-min_net_profit_per_kwh: 0.03
-```
-
-### Tariff parameters
-
-| Option | Unit | Description |
+| mySolarEdge | Optie | Standaard |
 | :--- | :--- | :--- |
-| `import_markup` | `€/kWh` | Supplier purchasing fee added to the spot price (e.g. `0.024` for ANWB Energie). |
-| `import_tax` | `€/kWh` | Energy tax paid on grid import (set to `0.0` while net metering applies, or enter your net tax rate after net metering ends). |
-| `export_markup` | `€/kWh` | Export fee or feed-in deduction (`0.0` if you receive the bare spot price). |
-| `round_trip_efficiency` | `%` | Total AC-DC-AC round-trip efficiency of your battery system (default `88`). |
-| `min_net_profit_per_kwh` | `€/kWh` | Minimum net arbitrage gain required after efficiency losses before grid charging is triggered (default `0.03`). |
+| Importeren → Tarieftype | `import_type` (`dynamic_15`, `dynamic_60`, `flat`) | `dynamic_60` |
+| Importeren → Aanvullende kosten | `import_costs` | 0.107 |
+| Importeren → BTW | `import_vat` | 21 |
+| Export → Tarieftype | `export_type` | `dynamic_60` |
+| Export → Gebruik kosten uit import | `export_use_import_costs` | false |
+| Export → Aanvullende kosten | `export_costs` | 0 |
+| Export → BTW | `export_vat` | 0 |
+| Negatieve tariefoptimalisatie | `negative_optimisation` | false |
+| Gaat in op | `contract_start` (`2026-12-01`) | leeg |
 
-## Releases
+Bij `flat` vul je `import_flat_price` / `export_flat_price` in als totaalprijs. Rekent je leverancier terugleverkosten, vul dan bij `export_costs` een negatief bedrag in.
 
-`.github/workflows/release.yml` automatically publishes a GitHub release `v<version>` whenever `version` in `custom_components/solaredge_forecast/manifest.json` changes on `main`.
+`contract_start` geeft alleen een melding als de datum nog in de toekomst ligt. `negative_optimisation` markeert momenten met een negatieve exportprijs als "niet terugleveren".
 
-## License
+## Batterij en planning
 
-MIT License — see [LICENSE](LICENSE).
+| Optie | Betekenis | Standaard |
+| :--- | :--- | :--- |
+| `discharge_mode` | `self` (eigen verbruik, telt tegen importprijs) of `export` (terugleveren, telt tegen exportprijs) | `self` |
+| `battery_capacity_kwh` | bruikbare capaciteit | 14.55 |
+| `max_charge_kw` / `max_discharge_kw` | vermogens | 5 / 5 |
+| `round_trip_efficiency` | rendement laden + ontladen, % | 88 |
+| `min_soc` / `target_soc` | reserve en laaddoel, % | 10 / 100 |
+| `min_net_profit_per_kwh` | minimaal voordeel per geladen kWh (0 mag) | 0.03 |
+
+Laden wordt alleen gepland als er **daarna** een moment is waarop `waarde × rendement − inkoopprijs` minstens het minimum is. Bij een negatieve importprijs wordt altijd geladen (als er ruimte is).
+
+## Beperkingen
+
+- Er wordt één keer vullen van de batterij binnen de bekende prijzen gepland.
+- Zonne-opwek en huisverbruik worden niet voorspeld. Bij veel zon kan netladen dus onnodig zijn.
+- De prijzen van morgen verschijnen pas in de middag.
+- Getest met een nagebootste Home Assistant, nog niet op een echte installatie.
+
+## Licentie
+
+MIT, zie [LICENSE](LICENSE).
