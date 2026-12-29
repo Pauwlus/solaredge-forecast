@@ -1,4 +1,4 @@
-/* SolarEdge Forecast Card 1.1.0 */
+/* SolarEdge Forecast Card 1.2.0 */
 const DEFAULTS = {
   title: '', language: 'auto',
   battery_soc_entity: '', battery_power_entity: '', price_entity: '', energyzero_config_entry: '',
@@ -19,7 +19,7 @@ const I18N = {
     noSoc: 'SoC-sensor niet beschikbaar: geen planning.', noData: 'Geen prijsdata.', loading: 'Prijzen ophalen…',
     fetchErr: 'Prijzen ophalen mislukt: {m}', noEz: 'Geen EnergyZero-integratie gevonden.',
     noTomorrow: 'Prijzen van morgen zijn nog niet bekend.', contract: 'Let op: je contract gaat pas in op {d}.',
-    notProfitable: 'Geen moment waarop laden minstens € {min}/kWh oplevert.', full: 'Geen ruimte in de batterij.'
+    notProfitable: 'Geen moment waarop laden minstens € {min}/kWh oplevert.', full: 'Geen ruimte in de batterij.', example: 'Voorbeeld met fictieve gegevens. Kies je batterij-SoC-sensor.'
   },
   en: {
     title: 'SolarEdge Charge Forecast', charging: 'Charging now', planned: 'Planned: {h} h', none: 'No grid charge',
@@ -28,7 +28,7 @@ const I18N = {
     noSoc: 'SoC sensor unavailable: no plan.', noData: 'No price data.', loading: 'Fetching prices…',
     fetchErr: 'Price fetch failed: {m}', noEz: 'No EnergyZero integration found.',
     noTomorrow: 'Tomorrow’s prices are not published yet.', contract: 'Note: your contract only starts on {d}.',
-    notProfitable: 'No moment where charging gains at least € {min}/kWh.', full: 'No room in the battery.'
+    notProfitable: 'No moment where charging gains at least € {min}/kWh.', full: 'No room in the battery.', example: 'Example with made-up data. Select your battery SoC sensor.'
   }
 };
 
@@ -171,6 +171,16 @@ function planSchedule(slots, c, soc, now) {
   };
 }
 
+/* Made-up day-ahead curve for the card picker, used while no SoC sensor is set */
+function exampleSlots(now) {
+  const curve = [6,5,4,3,3,5,11,16,14,9,5,3,2,2,3,6,11,19,26,24,18,13,10,8];
+  const first = Math.floor(now / HOUR) * HOUR;
+  return Array.from({ length: 30 }, (_, i) => {
+    const start = first + i * HOUR;
+    return { start, end: start + HOUR, spot: curve[new Date(start).getHours()] / 100 };
+  });
+}
+
 class SolarEdgeForecastCard extends HTMLElement {
   constructor() {
     super();
@@ -198,6 +208,11 @@ class SolarEdgeForecastCard extends HTMLElement {
     const c = this._config;
     if (!c) return;
     const now = Date.now();
+    if (!c.battery_soc_entity) {
+      const demoSig = `demo|${hass.language}|${Math.floor(now / HOUR)}`;
+      if (demoSig !== this._sig) { this._sig = demoSig; this._render(); }
+      return;
+    }
     const wait = (this._error || !this._raw.length ? 5 : 15) * 60000;
     if (!this._busy && (now - this._attempt > wait || this._day !== dayStr(new Date()))) this._fetch();
     // Only redraw when something relevant changed
@@ -269,8 +284,9 @@ class SolarEdgeForecastCard extends HTMLElement {
     if (!this._config || !this.shadowRoot) return;
     const c = this._config, states = this._hass?.states || {}, now = Date.now();
     const socRaw = states[c.battery_soc_entity]?.state;
-    const soc = socRaw === undefined || socRaw === '' || isNaN(Number(socRaw)) ? null : clamp(Number(socRaw), 0, 100);
-    const all = priceSlots(this._raw, c);
+    const demo = !c.battery_soc_entity;
+    const soc = demo ? 35 : socRaw === undefined || socRaw === '' || isNaN(Number(socRaw)) ? null : clamp(Number(socRaw), 0, 100);
+    const all = priceSlots(demo ? exampleSlots(now) : this._raw, c);
     const plan = planSchedule(all, c, soc ?? 100, now);
     const p = states[c.battery_power_entity];
     const watt = p ? num(p.state, 0) * (p.attributes?.unit_of_measurement === 'kW' ? 1000 : 1) : 0;
@@ -278,7 +294,8 @@ class SolarEdgeForecastCard extends HTMLElement {
       : plan.gridKwh ? this._t('planned', { h: Math.round(plan.hours * 100) / 100 }) : this._t('none');
 
     const notes = [];
-    if (this._error) notes.push(this._t('fetchErr', { m: this._error }));
+    if (demo) notes.push(this._t('example'));
+    else if (this._error) notes.push(this._t('fetchErr', { m: this._error }));
     if (soc === null) notes.push(this._t('noSoc'));
     else if (plan.slots.length && !plan.hadRoom) notes.push(this._t('full'));
     else if (plan.slots.length && !plan.gridKwh) notes.push(this._t('notProfitable', { min: num(c.min_net_profit_per_kwh, 0.03).toFixed(3) }));
@@ -386,6 +403,6 @@ if (!customElements.get('solaredge-forecast-card')) {
   customElements.define('solaredge-forecast-card', SolarEdgeForecastCard);
   customElements.define('solaredge-forecast-card-editor', SolarEdgeForecastCardEditor);
   window.customCards = window.customCards || [];
-  window.customCards.push({ type: 'solaredge-forecast-card', name: 'SolarEdge Forecast Card', description: 'Forecasts battery grid-charging moments from dynamic prices and tariff settings.' });
+  window.customCards.push({ type: 'solaredge-forecast-card', name: 'SolarEdge Forecast Card', preview: true, documentationURL: 'https://github.com/Pauwlus/solaredge-forecast', description: 'Forecasts battery grid-charging moments from dynamic prices and tariff settings.' });
 }
-if (typeof module !== 'undefined') module.exports = { toSlots, priceSlots, planSchedule, DEFAULTS };
+if (typeof module !== 'undefined') module.exports = { exampleSlots, toSlots, priceSlots, planSchedule, DEFAULTS };

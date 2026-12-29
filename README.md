@@ -1,60 +1,67 @@
-# SolarEdge Forecast voor Home Assistant
+# SolarEdge Forecast for Home Assistant
 
-Lovelace-kaart die op basis van dynamische stroomprijzen en dezelfde tariefvelden als mySolarEdge inschat **wanneer laden van de thuisbatterij uit het net loont**.
+**English** | [Nederlands](README.nl.md)
 
-> Dit is een eigen schatting. De kaart leest het schema van SolarEdge ONE niet uit en stuurt de batterij niet aan.
+![Card example](docs/images/card-example.svg)
 
-## Installatie
+A Lovelace card that uses dynamic electricity prices and the same tariff fields as mySolarEdge to estimate **when charging the home battery from the grid pays off**.
 
-1. HACS → ⋮ → Custom repositories → `https://github.com/Pauwlus/solaredge-forecast` (Integration). Of kopieer `custom_components/solaredge_forecast` handmatig.
-2. Herstart Home Assistant.
-3. Instellingen → Apparaten & diensten → Integratie toevoegen → **SolarEdge Forecast**.
-4. Ververs de browser (Ctrl+F5) en voeg de kaart **SolarEdge Forecast Card** toe.
+> This is an independent estimate. The card does not read the SolarEdge ONE schedule and does not control the battery.
 
-Nodig: een batterij-SoC-sensor en de EnergyZero-integratie (of een sensor met attribuut `prices` of `raw_today`).
+## Installation
 
-## Tarieven (zoals in mySolarEdge)
+1. HACS → ⋮ → Custom repositories → `https://github.com/Pauwlus/solaredge-forecast` (Integration), or copy `custom_components/solaredge_forecast` manually.
+2. Restart Home Assistant.
+3. Settings → Devices & services → Add integration → **SolarEdge Forecast**.
+4. Refresh the browser (Ctrl+F5) and add the **SolarEdge Forecast Card**.
 
-Berekening: **(beursprijs excl. btw + aanvullende kosten) × (1 + btw)**
+Required: a battery SoC sensor and the EnergyZero integration (or a sensor with a `prices` or `raw_today` attribute).
 
-Voorbeeld: (0,185 + 0,107) × 1,21 = € 0,353/kWh.
+The card language follows Home Assistant; set `language` to `en` or `nl` to override.
 
-| mySolarEdge | Optie | Standaard |
+## Tariffs (as in mySolarEdge)
+
+Formula: **(spot price excl. VAT + additional costs) × (1 + VAT)**, for example (0.185 + 0.107) × 1.21 = €0.353/kWh.
+
+| mySolarEdge | Option | Default |
 | :--- | :--- | :--- |
-| Importeren → Tarieftype | `import_type` (`dynamic_15`, `dynamic_60`, `flat`) | `dynamic_60` |
-| Importeren → Aanvullende kosten | `import_costs` | 0.107 |
-| Importeren → BTW | `import_vat` | 21 |
-| Export → Tarieftype | `export_type` | `dynamic_60` |
-| Export → Gebruik kosten uit import | `export_use_import_costs` | false |
-| Export → Aanvullende kosten | `export_costs` | 0 |
-| Export → BTW | `export_vat` | 0 |
-| Negatieve tariefoptimalisatie | `negative_optimisation` | false |
-| Gaat in op | `contract_start` (`2026-12-01`) | leeg |
+| Import → Tariff type | `import_type` (`dynamic_15`, `dynamic_60`, `flat`) | `dynamic_60` |
+| Import → Additional costs | `import_costs` | 0.107 |
+| Import → VAT | `import_vat` | 21 |
+| Export → Tariff type | `export_type` | `dynamic_60` |
+| Export → Use import costs | `export_use_import_costs` | false |
+| Export → Additional costs | `export_costs` | 0 |
+| Export → VAT | `export_vat` | 0 |
+| Negative tariff optimisation | `negative_optimisation` | false |
+| Effective from | `contract_start` | empty |
 
-Bij `flat` vul je `import_flat_price` / `export_flat_price` in als totaalprijs. Rekent je leverancier terugleverkosten, vul dan bij `export_costs` een negatief bedrag in.
+With `flat`, set `import_flat_price` / `export_flat_price` as all-in prices. Enter feed-in fees as a negative `export_costs`. `negative_optimisation` marks moments with a negative export price as "do not export".
 
-`contract_start` geeft alleen een melding als de datum nog in de toekomst ligt. `negative_optimisation` markeert momenten met een negatieve exportprijs als "niet terugleveren".
+## Battery and planning
 
-## Batterij en planning
-
-| Optie | Betekenis | Standaard |
+| Option | Meaning | Default |
 | :--- | :--- | :--- |
-| `discharge_mode` | `self` (eigen verbruik, telt tegen importprijs) of `export` (terugleveren, telt tegen exportprijs) | `self` |
-| `battery_capacity_kwh` | bruikbare capaciteit | 14.55 |
-| `max_charge_kw` / `max_discharge_kw` | vermogens | 5 / 5 |
-| `round_trip_efficiency` | rendement laden + ontladen, % | 88 |
-| `min_soc` / `target_soc` | reserve en laaddoel, % | 10 / 100 |
-| `min_net_profit_per_kwh` | minimaal voordeel per geladen kWh (0 mag) | 0.03 |
+| `battery_soc_entity` | battery state of charge (%) | none |
+| `battery_power_entity` | only used for "Charging now"; positive = charging, negative = discharging | none |
+| `discharge_mode` | `self` (self-consumption) or `export` | `self` |
+| `battery_capacity_kwh` | usable capacity | 14.55 |
+| `max_charge_kw` / `max_discharge_kw` | power limits | 5 / 5 |
+| `round_trip_efficiency` | % | 88 |
+| `min_soc` / `target_soc` | reserve and charge target, % | 10 / 100 |
+| `min_net_profit_per_kwh` | minimum gain per charged kWh | 0.03 |
 
-Laden wordt alleen gepland als er **daarna** een moment is waarop `waarde × rendement − inkoopprijs` minstens het minimum is. Bij een negatieve importprijs wordt altijd geladen (als er ruimte is).
+Charging is only planned when a **later** moment gains at least the minimum. With a negative import price the battery is always charged if there is room.
 
-## Beperkingen
+## Limitations
 
-- Er wordt één keer vullen van de batterij binnen de bekende prijzen gepland.
-- Zonne-opwek en huisverbruik worden niet voorspeld. Bij veel zon kan netladen dus onnodig zijn.
-- De prijzen van morgen verschijnen pas in de middag.
-- Getest met een nagebootste Home Assistant, nog niet op een echte installatie.
+- Plans a single fill of the battery within the known prices.
+- Does not forecast solar production or household consumption.
+- Tomorrow's prices are published in the afternoon.
 
-## Licentie
+## Releases
 
-MIT, zie [LICENSE](LICENSE).
+Raise `version` in `manifest.json` and add a `## <version>` section to `CHANGELOG.md`. The release workflow publishes `v<version>` with that section as release notes.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
