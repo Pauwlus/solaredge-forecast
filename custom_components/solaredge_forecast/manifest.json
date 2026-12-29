@@ -1,0 +1,12 @@
+{
+  "domain": "solaredge_forecast",
+  "name": "SolarEdge Forecast",
+  "codeowners": ["@Pauwlus"],
+  "config_flow": true,
+  "dependencies": ["http"],
+  "documentation": "https://github.com/Pauwlus/solaredge-forecast",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Pauwlus/solaredge-forecast/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}
