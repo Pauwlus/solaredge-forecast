@@ -2,6 +2,10 @@
 
 Add a section `## <version>` for every new version in `manifest.json`. The release workflow uses it as the release notes.
 
+## 1.3.0
+- Tap the SoC or the status badge to open the sensor history; the price line does the same when a price sensor is set.
+- Tap a bar for time, prices and planned energy, and step through with the arrows.
+
 ## 1.2.0
 - Card picker shows a preview of the card, with example data while no SoC sensor is set.
 - English README with a link to a Dutch version and an example image.

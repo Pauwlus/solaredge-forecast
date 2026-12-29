@@ -19,6 +19,11 @@ Required: a battery SoC sensor and the EnergyZero integration (or a sensor with 
 
 The card language follows Home Assistant; set `language` to `en` or `nl` to override.
 
+## Tapping the card
+
+- **Battery SoC**, **status badge** (battery power sensor) and the **price line** (price sensor) open the history dialog.
+- A **bar** shows time, prices and planned energy; use ‹ › to step through.
+
 ## Tariffs (as in mySolarEdge)
 
 Formula: **(spot price excl. VAT + additional costs) × (1 + VAT)**, for example (0.185 + 0.107) × 1.21 = €0.353/kWh.

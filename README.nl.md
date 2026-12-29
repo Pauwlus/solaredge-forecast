@@ -17,6 +17,11 @@ Lovelace-kaart die op basis van dynamische stroomprijzen en dezelfde tariefvelde
 
 Nodig: een batterij-SoC-sensor en de EnergyZero-integratie (of een sensor met attribuut `prices` of `raw_today`).
 
+## Aantikken
+
+- **Batterij SoC**, de **statusbadge** (vermogenssensor) en de **prijsregel** (prijssensor) openen de geschiedenis.
+- Een **balk** toont tijd, prijzen en geplande kWh; blader met ‹ ›.
+
 ## Tarieven (zoals in mySolarEdge)
 
 Berekening: **(beursprijs excl. btw + aanvullende kosten) × (1 + btw)**

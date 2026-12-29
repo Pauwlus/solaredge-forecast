@@ -1,4 +1,4 @@
-/* SolarEdge Forecast Card 1.2.0 */
+/* SolarEdge Forecast Card 1.3.0 */
 const DEFAULTS = {
   title: '', language: 'auto',
   battery_soc_entity: '', battery_power_entity: '', price_entity: '', energyzero_config_entry: '',
@@ -15,7 +15,7 @@ const I18N = {
   nl: {
     title: 'SolarEdge Laadvoorspelling', charging: 'Laadt nu', planned: 'Gepland: {h} u', none: 'Geen netlading',
     soc: 'Batterij SoC', gridKwh: 'Van het net', profit: 'Verwacht voordeel', now: 'Nu: inkoop € {i} · teruglevering € {e}',
-    charge: 'Laden', discharge: 'Ontladen', noExport: 'Niet terugleveren', windows: 'Laadmomenten', today: 'vandaag', tomorrow: 'morgen',
+    charge: 'Laden', discharge: 'Ontladen', noExport: 'Niet terugleveren', buyL: 'Inkoop', sellL: 'Teruglevering', idle: 'Geen actie gepland', windows: 'Laadmomenten', today: 'vandaag', tomorrow: 'morgen',
     noSoc: 'SoC-sensor niet beschikbaar: geen planning.', noData: 'Geen prijsdata.', loading: 'Prijzen ophalen…',
     fetchErr: 'Prijzen ophalen mislukt: {m}', noEz: 'Geen EnergyZero-integratie gevonden.',
     noTomorrow: 'Prijzen van morgen zijn nog niet bekend.', contract: 'Let op: je contract gaat pas in op {d}.',
@@ -24,7 +24,7 @@ const I18N = {
   en: {
     title: 'SolarEdge Charge Forecast', charging: 'Charging now', planned: 'Planned: {h} h', none: 'No grid charge',
     soc: 'Battery SoC', gridKwh: 'From grid', profit: 'Expected gain', now: 'Now: import € {i} · export € {e}',
-    charge: 'Charge', discharge: 'Discharge', noExport: 'Do not export', windows: 'Charge windows', today: 'today', tomorrow: 'tomorrow',
+    charge: 'Charge', discharge: 'Discharge', noExport: 'Do not export', buyL: 'Import', sellL: 'Export', idle: 'Nothing planned', windows: 'Charge windows', today: 'today', tomorrow: 'tomorrow',
     noSoc: 'SoC sensor unavailable: no plan.', noData: 'No price data.', loading: 'Fetching prices…',
     fetchErr: 'Price fetch failed: {m}', noEz: 'No EnergyZero integration found.',
     noTomorrow: 'Tomorrow’s prices are not published yet.', contract: 'Note: your contract only starts on {d}.',
@@ -185,7 +185,29 @@ class SolarEdgeForecastCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
+    this._selected = null;
+    this.shadowRoot.addEventListener?.('click', ev => this._onClick(ev));
+    this.shadowRoot.addEventListener?.('keydown', ev => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this._onClick(ev); }
+    });
     this._reset();
+  }
+
+  _onClick(ev) {
+    const el = ev.target.closest?.('[data-entity],[data-slot],[data-step]');
+    if (!el) return;
+    const { entity, slot, step } = el.dataset;
+    if (entity) {
+      this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: entity }, bubbles: true, composed: true }));
+      return;
+    }
+    if (slot) {
+      this._selected = this._selected === Number(slot) ? null : Number(slot);
+    } else {
+      const i = this._starts.indexOf(this._selected) + Number(step);
+      this._selected = this._starts[clamp(i, 0, this._starts.length - 1)];
+    }
+    this._render();
   }
 
   static getConfigElement() { return document.createElement('solaredge-forecast-card-editor'); }
@@ -313,12 +335,23 @@ class SolarEdgeForecastCard extends HTMLElement {
     const winText = windows.map(w => `${this._t(w.from < midnight ? 'today' : 'tomorrow')} ${hhmm(w.from)}–${hhmm(w.end)}`).join(', ');
 
     const max = Math.max(0.05, ...plan.slots.map(s => s.buy)), min = Math.min(0, ...plan.slots.map(s => s.buy));
+    this._starts = plan.slots.map(s => s.start);
+    const sel = plan.slots.find(s => s.start === this._selected);
+    const link = id => (id && states[id] ? ` data-entity="${esc(id)}" role="button" tabindex="0"` : '');
+    const detail = sel ? `<div class="detail small">
+        <button data-step="-1" aria-label="previous">‹</button>
+        <div><b>${this._t(sel.start < midnight ? 'today' : 'tomorrow')} ${hhmm(sel.start)}–${hhmm(sel.end)}</b><br>
+        ${this._t('buyL')} € ${sel.buy.toFixed(3)} · ${this._t('sellL')} € ${sel.sell.toFixed(3)}<br>
+        ${sel.chargeKwh ? `${this._t('charge')} ${sel.chargeKwh.toFixed(1)} kWh · € ${(sel.chargeKwh * sel.buy).toFixed(2)}`
+          : sel.dischargeKwh ? `${this._t('discharge')} ${sel.dischargeKwh.toFixed(1)} kWh` : this._t('idle')}${sel.noExport ? ` · ${this._t('noExport')}` : ''}</div>
+        <button data-step="1" aria-label="next">›</button>
+      </div>` : '';
     const bars = plan.slots.map(s => {
       const d = new Date(s.start);
       const cls = s.chargeKwh ? 'ch' : s.dischargeKwh ? 'dis' : '';
       const tip = `${hhmm(s.start)} — € ${s.buy.toFixed(3)} / € ${s.sell.toFixed(3)}${s.chargeKwh ? ` · ${this._t('charge')} ${s.chargeKwh.toFixed(1)} kWh` : ''}${s.noExport ? ` · ${this._t('noExport')}` : ''}`;
       const label = d.getMinutes() === 0 && d.getHours() % 6 === 0 ? String(d.getHours()).padStart(2, '0') : '';
-      return `<div class="col" title="${esc(tip)}"><div class="track"><div class="bar ${cls}${s.noExport ? ' nx' : ''}" style="height:${Math.max(4, (s.buy - min) / (max - min) * 100)}%"></div></div><div class="lbl">${label}</div></div>`;
+      return `<div class="col${s === sel ? ' sel' : ''}" data-slot="${s.start}" title="${esc(tip)}"><div class="track"><div class="bar ${cls}${s.noExport ? ' nx' : ''}" style="height:${Math.max(4, (s.buy - min) / (max - min) * 100)}%"></div></div><div class="lbl">${label}</div></div>`;
     }).join('');
 
     const cur = plan.slots[0];
@@ -332,18 +365,22 @@ class SolarEdgeForecastCard extends HTMLElement {
       .track{flex:1;display:flex;align-items:flex-end}.bar{width:100%;background:#3b82f6;opacity:.6;border-radius:2px 2px 0 0}
       .bar.ch,.dot.ch{background:#10b981;opacity:1}.bar.dis,.dot.dis{background:#f59e0b;opacity:1}.bar.nx,.dot.nx{background:#ef4444}
       .lbl{height:1.1em;white-space:nowrap;overflow:visible}.legend{justify-content:flex-start;margin:6px 0}
+      [data-entity],.col{cursor:pointer}.col.sel{background:var(--divider-color)}
+      .detail{display:flex;gap:10px;align-items:center;justify-content:space-between;text-align:center;margin:6px 0;padding:8px;border-radius:8px;background:var(--secondary-background-color)}
+      .detail button{font-size:1.4rem;min-width:40px;min-height:40px;border:0;background:none;color:inherit;cursor:pointer}
       .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
     </style><ha-card>
-      <div class="head"><div class="title">${esc(c.title || this._t('title'))}</div><div class="badge">${badge}</div></div>
+      <div class="head"><div class="title">${esc(c.title || this._t('title'))}</div><div class="badge"${link(c.battery_power_entity)}>${badge}</div></div>
       <div class="sum">
-        <div><div class="k">${this._t('soc')}</div><div class="v">${soc === null ? '–' : Math.round(soc) + ' %'}</div></div>
+        <div${link(c.battery_soc_entity)}><div class="k">${this._t('soc')}</div><div class="v">${soc === null ? '–' : Math.round(soc) + ' %'}</div></div>
         <div><div class="k">${this._t('gridKwh')}</div><div class="v">${plan.gridKwh.toFixed(1)} kWh</div></div>
         <div><div class="k">${this._t('profit')}</div><div class="v">€ ${plan.profit.toFixed(2)}</div></div>
       </div>
       ${plan.slots.length ? `<div class="chart">${bars}</div>` : `<div class="small">${this._t(this._busy ? 'loading' : 'noData')}</div>`}
+      ${detail}
       <div class="legend small"><span><i class="dot ch"></i>${this._t('charge')}</span><span><i class="dot dis"></i>${this._t('discharge')}</span>${c.negative_optimisation ? `<span><i class="dot nx"></i>${this._t('noExport')}</span>` : ''}</div>
       ${winText ? `<div class="small"><b>${this._t('windows')}:</b> ${winText}</div>` : ''}
-      ${cur ? `<div class="small">${this._t('now', { i: cur.buy.toFixed(3), e: cur.sell.toFixed(3) })}</div>` : ''}
+      ${cur ? `<div class="small"${link(c.price_entity)}>${this._t('now', { i: cur.buy.toFixed(3), e: cur.sell.toFixed(3) })}</div>` : ''}
       ${notes.map(n => `<div class="small">${esc(n)}</div>`).join('')}
     </ha-card>`;
   }
